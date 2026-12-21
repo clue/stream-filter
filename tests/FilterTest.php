@@ -244,8 +244,6 @@ class FilterTest extends TestCase
 
     public function testAppendThrows()
     {
-        $this->createErrorHandler($errors);
-
         $stream = $this->createStream();
         $this->createErrorHandler($errors);
 
@@ -475,6 +473,58 @@ class FilterTest extends TestCase
         $stream = $this->createStream();
 
         StreamFilter\append($stream, 'a-b-c');
+    }
+
+    public function testPrependInvalidCallbackIsInvalidArgument()
+    {
+        $this->setExpectedException('InvalidArgumentException');
+        $stream = $this->createStream();
+
+        StreamFilter\prepend($stream, 'a-b-c');
+    }
+
+    public function testAppendInvalidCallbackRestoresErrorHandler()
+    {
+        $stream = $this->createStream();
+
+        $handler = function () { };
+        set_error_handler($handler);
+
+        $exception = null;
+        try {
+            StreamFilter\append($stream, 'a-b-c');
+        } catch (\InvalidArgumentException $e) {
+            $exception = $e;
+        }
+
+        $current = set_error_handler('var_dump');
+        restore_error_handler();
+        restore_error_handler();
+
+        $this->assertInstanceOf('InvalidArgumentException', $exception);
+        $this->assertSame($handler, $current);
+    }
+
+    public function testPrependInvalidCallbackRestoresErrorHandler()
+    {
+        $stream = $this->createStream();
+
+        $handler = function () { };
+        set_error_handler($handler);
+
+        $exception = null;
+        try {
+            StreamFilter\prepend($stream, 'a-b-c');
+        } catch (\InvalidArgumentException $e) {
+            $exception = $e;
+        }
+
+        $current = set_error_handler('var_dump');
+        restore_error_handler();
+        restore_error_handler();
+
+        $this->assertInstanceOf('InvalidArgumentException', $exception);
+        $this->assertSame($handler, $current);
     }
 
     private function createStream()
