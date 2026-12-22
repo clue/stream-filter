@@ -117,8 +117,8 @@ function append($stream, $callback, $read_write = STREAM_FILTER_ALL)
         // Invalid callback throws InvalidArgumentException from CallbackFilter::onCreate()
         \restore_error_handler();
         throw $e;
-    } catch (\TypeError $e) { // @codeCoverageIgnoreStart
-        // Throws TypeError on PHP 8.0+
+    } catch (\Error $e) { // @codeCoverageIgnoreStart
+        // Throws TypeError on PHP 8.0+, callback may throw any Error on PHP 7.0+
         \restore_error_handler();
         throw $e;
     } // @codeCoverageIgnoreEnd
@@ -178,8 +178,8 @@ function prepend($stream, $callback, $read_write = STREAM_FILTER_ALL)
         // Invalid callback throws InvalidArgumentException from CallbackFilter::onCreate()
         \restore_error_handler();
         throw $e;
-    } catch (\TypeError $e) { // @codeCoverageIgnoreStart
-        // Throws TypeError on PHP 8.0+
+    } catch (\Error $e) { // @codeCoverageIgnoreStart
+        // Throws TypeError on PHP 8.0+, loading callback class may throw any Error on PHP 7.0+
         \restore_error_handler();
         throw $e;
     } // @codeCoverageIgnoreEnd
@@ -286,11 +286,21 @@ function fun($filter, $parameters = null)
         $errstr = $error;
     });
 
-    if (\func_num_args() === 1) {
-        $filter = \stream_filter_append($fp, $filter, \STREAM_FILTER_WRITE);
-    } else {
-        $filter = \stream_filter_append($fp, $filter, \STREAM_FILTER_WRITE, $parameters);
-    }
+    try {
+        if (\func_num_args() === 1) {
+            $filter = \stream_filter_append($fp, $filter, \STREAM_FILTER_WRITE);
+        } else {
+            $filter = \stream_filter_append($fp, $filter, \STREAM_FILTER_WRITE, $parameters);
+        }
+    } catch (\Exception $e) {
+        // Custom filter may throw any Exception from its onCreate()
+        \restore_error_handler();
+        throw $e;
+    } catch (\Error $e) { // @codeCoverageIgnoreStart
+        // Throws TypeError on PHP 8.0+, custom filter may throw any Error on PHP 7.0+
+        \restore_error_handler();
+        throw $e;
+    } // @codeCoverageIgnoreEnd
 
     \restore_error_handler();
 
@@ -355,8 +365,12 @@ function remove($filter)
 
     try {
         $ret = \stream_filter_remove($filter);
-    } catch (\TypeError $e) { // @codeCoverageIgnoreStart
-        // Throws TypeError on PHP 8.0+
+    } catch (\Exception $e) { // @codeCoverageIgnoreStart
+        // Custom filter may throw any Exception from its filter() or onClose()
+        \restore_error_handler();
+        throw $e;
+    } catch (\Error $e) {
+        // Throws TypeError on PHP 8.0+, callback may throw any Error on PHP 7.0+
         \restore_error_handler();
         throw $e;
     } // @codeCoverageIgnoreEnd

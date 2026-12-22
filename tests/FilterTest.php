@@ -365,10 +365,13 @@ class FilterTest extends TestCase
             $error = $errstr;
         });
 
-        StreamFilter\append(false, function () { });
-
-        restore_error_handler();
-        $this->assertNull($error);
+        try {
+            StreamFilter\append(false, function () { });
+        } catch (\RuntimeException $e) {
+            restore_error_handler();
+            $this->assertNull($error);
+            throw $e;
+        }
     }
 
     public function testPrependThrowsForInvalidEncodingAndUnsetsUsedErrorHandler()
@@ -403,10 +406,13 @@ class FilterTest extends TestCase
             $error = $errstr;
         });
 
-        StreamFilter\prepend(false, function () { });
-
-        restore_error_handler();
-        $this->assertNull($error);
+        try {
+            StreamFilter\prepend(false, function () { });
+        } catch (\RuntimeException $e) {
+            restore_error_handler();
+            $this->assertNull($error);
+            throw $e;
+        }
     }
 
     public function testRemoveThrowsForInvalidEncodingAndUnsetsUsedErrorHandler()
@@ -441,10 +447,13 @@ class FilterTest extends TestCase
             $error = $errstr;
         });
 
-        StreamFilter\remove(false);
-
-        restore_error_handler();
-        $this->assertNull($error);
+        try {
+            StreamFilter\remove(false);
+        } catch (\RuntimeException $e) {
+            restore_error_handler();
+            $this->assertNull($error);
+            throw $e;
+        }
     }
 
     /**
@@ -465,6 +474,64 @@ class FilterTest extends TestCase
 
         $this->setExpectedException('RuntimeException', 'Unable to remove filter: stream_filter_remove(): Unable to flush filter, not removing');
         StreamFilter\remove($filter);
+    }
+
+    public function testRemoveRestoresErrorHandlerWhenCallbackThrowsErrorOnEndEvent()
+    {
+        if (PHP_VERSION < 7 || defined('HHVM_VERSION')) $this->markTestSkipped('Not supported on legacy PHP (no Error class)');
+
+        $stream = $this->createStream();
+        $filter = StreamFilter\append($stream, function ($chunk = null) {
+            if ($chunk === null) {
+                throw new \Error('end');
+            }
+            return $chunk;
+        }, STREAM_FILTER_WRITE);
+
+        $handler = function () { };
+        set_error_handler($handler);
+
+        $error = null;
+        try {
+            StreamFilter\remove($filter);
+        } catch (\Error $e) {
+            $error = $e;
+        }
+
+        $current = set_error_handler('var_dump');
+        restore_error_handler();
+        restore_error_handler();
+
+        $this->assertInstanceOf('Error', $error);
+        $this->assertSame('end', $error->getMessage());
+        $this->assertSame($handler, $current);
+    }
+
+    public function testRemoveRestoresErrorHandlerWhenCustomFilterThrowsException()
+    {
+        if (PHP_VERSION < 7 || defined('HHVM_VERSION')) $this->markTestSkipped('Not supported on legacy PHP (engine crashes)');
+
+        stream_filter_register('test.throwing', __NAMESPACE__ . '\ThrowingFilter');
+
+        $stream = $this->createStream();
+        $filter = stream_filter_append($stream, 'test.throwing', STREAM_FILTER_WRITE);
+
+        $handler = function () { };
+        set_error_handler($handler);
+
+        $exception = null;
+        try {
+            StreamFilter\remove($filter);
+        } catch (\DomainException $e) {
+            $exception = $e;
+        }
+
+        $current = set_error_handler('var_dump');
+        restore_error_handler();
+        restore_error_handler();
+
+        $this->assertInstanceOf('DomainException', $exception);
+        $this->assertSame($handler, $current);
     }
 
     public function testInvalidCallbackIsInvalidArgument()
@@ -524,6 +591,66 @@ class FilterTest extends TestCase
         restore_error_handler();
 
         $this->assertInstanceOf('InvalidArgumentException', $exception);
+        $this->assertSame($handler, $current);
+    }
+
+    public function testAppendRestoresErrorHandlerWhenCallbackThrowsErrorForBufferedData()
+    {
+        if (PHP_VERSION < 7 || defined('HHVM_VERSION')) $this->markTestSkipped('Not supported on legacy PHP (no Error class)');
+
+        // reading a single byte from a file buffers more data, which is passed to the filter right away
+        $stream = fopen(__FILE__, 'r');
+        fgetc($stream);
+
+        $handler = function () { };
+        set_error_handler($handler);
+
+        $error = null;
+        try {
+            StreamFilter\append($stream, function ($chunk) {
+                throw new \Error('buffered');
+            }, STREAM_FILTER_READ);
+        } catch (\Error $e) {
+            $error = $e;
+        }
+
+        $current = set_error_handler('var_dump');
+        restore_error_handler();
+        restore_error_handler();
+
+        $this->assertInstanceOf('Error', $error);
+        $this->assertSame('buffered', $error->getMessage());
+        $this->assertSame($handler, $current);
+    }
+
+    public function testPrependRestoresErrorHandlerWhenLoadingCallbackClassThrowsError()
+    {
+        if (PHP_VERSION < 7 || defined('HHVM_VERSION')) $this->markTestSkipped('Not supported on legacy PHP (no Error class)');
+
+        $stream = $this->createStream();
+
+        $loader = function () {
+            throw new \Error('loading');
+        };
+        spl_autoload_register($loader);
+
+        $handler = function () { };
+        set_error_handler($handler);
+
+        $error = null;
+        try {
+            StreamFilter\prepend($stream, 'UnknownClass::method', STREAM_FILTER_WRITE);
+        } catch (\Error $e) {
+            $error = $e;
+        }
+
+        $current = set_error_handler('var_dump');
+        restore_error_handler();
+        restore_error_handler();
+        spl_autoload_unregister($loader);
+
+        $this->assertInstanceOf('Error', $error);
+        $this->assertSame('loading', $error->getMessage());
         $this->assertSame($handler, $current);
     }
 
