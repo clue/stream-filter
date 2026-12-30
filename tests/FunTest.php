@@ -53,6 +53,48 @@ class FunTest extends TestCase
         }
     }
 
+    public function testFunRestoresErrorHandlerWhenFilterNameIsInvalidType()
+    {
+        if (PHP_VERSION < 8) $this->markTestSkipped('Only supported on PHP 8+ (PHP 8 throws TypeError automatically)');
+
+        $handler = function () { };
+        set_error_handler($handler);
+
+        $error = null;
+        try {
+            Filter\fun(array());
+        } catch (\TypeError $e) {
+            $error = $e;
+        }
+
+        $current = set_error_handler('var_dump');
+        restore_error_handler();
+        restore_error_handler();
+
+        $this->assertInstanceOf('TypeError', $error);
+        $this->assertSame($handler, $current);
+    }
+
+    public function testFunRestoresErrorHandlerWhenFilterThrowsException()
+    {
+        $handler = function () { };
+        set_error_handler($handler);
+
+        $exception = null;
+        try {
+            Filter\fun(Filter\register(), 'a-b-c');
+        } catch (\InvalidArgumentException $e) {
+            $exception = $e;
+        }
+
+        $current = set_error_handler('var_dump');
+        restore_error_handler();
+        restore_error_handler();
+
+        $this->assertInstanceOf('InvalidArgumentException', $exception);
+        $this->assertSame($handler, $current);
+    }
+
     public function testFunInBase64()
     {
         $encode = Filter\fun('convert.base64-encode');
