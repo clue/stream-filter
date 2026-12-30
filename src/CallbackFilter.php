@@ -24,8 +24,15 @@ class CallbackFilter extends \php_user_filter
         }
         $this->callback = $this->params;
 
+        $callback = $this->callback;
+        if (!$callback instanceof \Closure && \is_object($callback)) {
+            $callback = array($callback, '__invoke');
+        } elseif (\is_string($callback) && \strpos($callback, '::') !== false) {
+            $callback = \explode('::', $callback);
+        }
+
         // callback supports end event if it accepts invocation without arguments
-        $ref = new \ReflectionFunction($this->callback);
+        $ref = \is_array($callback) ? new \ReflectionMethod($callback[0], $callback[1]) : new \ReflectionFunction($callback);
         $this->supportsClose = ($ref->getNumberOfRequiredParameters() === 0);
 
         return true;
