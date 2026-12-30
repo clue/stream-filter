@@ -39,6 +39,52 @@ class FilterTest extends TestCase
         fclose($stream);
     }
 
+    public static function provideCallables()
+    {
+        return array(
+            'object method' => array(
+                array(new CallableStub(), 'upper'),
+                'HELLO'
+            ),
+            'object method with end event' => array(
+                array(new CallableStub(), 'upperWithEnd'),
+                'HELLO!'
+            ),
+            'static method array with end event' => array(
+                array('Clue\Tests\StreamFilter\CallableStub', 'upperStaticWithEnd'),
+                'HELLO!'
+            ),
+            'static method string with end event' => array(
+                'Clue\Tests\StreamFilter\CallableStub::upperStaticWithEnd',
+                'HELLO!'
+            ),
+            'invokable object with end event' => array(
+                new CallableStub(),
+                'HELLO!'
+            )
+        );
+    }
+
+    /**
+     * @dataProvider provideCallables
+     * @param callable $callback
+     * @param string $expected
+     */
+    public function testAppendCallable($callback, $expected)
+    {
+        $stream = $this->createStream();
+
+        $filter = StreamFilter\append($stream, $callback, STREAM_FILTER_WRITE);
+
+        fwrite($stream, 'hello');
+        StreamFilter\remove($filter);
+        rewind($stream);
+
+        $this->assertEquals($expected, stream_get_contents($stream));
+
+        fclose($stream);
+    }
+
     public function testAppendChangingChunkSize()
     {
         $stream = $this->createStream();
