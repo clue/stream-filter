@@ -212,7 +212,7 @@ and getting the filtered output string.
 $fun = Clue\StreamFilter\fun('string.rot13');
 
 assert('grfg' === $fun('test'));
-assert('test' === $fun($fun('test'));
+assert('test' === $fun($fun('test')));
 ```
 
 Please note that not all filter functions may be available depending 
